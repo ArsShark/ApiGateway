@@ -98,6 +98,26 @@ account cannot be saved. The body, the answers (201, 400, 409, 502, 504) and the
 described in the README of the Authentication Service. The path is public: the `Authorization`
 header is not looked at, so a stale token cannot break a registration.
 
+## Health probes
+
+The Gateway exposes the two probes of Kubernetes (Spring Boot Actuator) on the application
+port 8080. They need no token, because the kubelet has none, and they answer only
+`{"status":"UP"}` or a failure, never details.
+
+| Path | 200 when | A failure means | Used for |
+|------|----------|-----------------|----------|
+| `GET /actuator/health/liveness` | the application itself is not broken | restart the container | `livenessProbe`, `startupProbe` |
+| `GET /actuator/health/readiness` | the application accepts traffic | send no requests here | `readinessProbe` |
+
+- **The Gateway has no store, so both probes are the state of the application only.** The
+  services behind it and the key set of the Authentication Service are not checked on purpose:
+  a service that is down is a 502 of its routes, not a reason to take the Gateway out of the
+  Service, which would make every route fail, including the ones that work.
+- Only these two paths are open (`GET` only). Every other path of Actuator, `/actuator/health`
+  included, is not exposed and is denied by the security chain like any unknown path. No route
+  forwards `/actuator`, and in Kubernetes the Ingress sends only `/api` to the Gateway, so the
+  probes are not reachable from outside the cluster.
+
 ## Run locally
 
 ```powershell
@@ -220,6 +240,7 @@ the tests. The JaCoCo report is written to `target/site/jacoco/`.
 | every token is 401 and the log of the Gateway or the User Service has `A token could not be verified` | the key set of the Authentication Service cannot be read: the address `AUTH_JWKS_URI` is wrong, the Authentication Service is not running, or (outside Compose) the Windows firewall blocks Java |
 | `/api/orders/...` or `/api/items/...` gives 502 `Bad Gateway` | the Order Service is not running, or `ORDER_SERVICE_URI` points to a wrong address |
 | `/api/payments/...` gives 502 `Bad Gateway` | the Payment Service is not running, or `PAYMENT_SERVICE_URI` points to a wrong address |
+| `/actuator/health/readiness` answers 503 | the application refuses traffic: it is still starting or shutting down (check the log) |
 | the whole system does not start (`.env`, images, keys, passwords of the databases) | see the README of the Infrastructure repository |
 | `curl` cannot connect to `127.0.0.1` on a proxy port | an `http_proxy` variable is set: use `curl.exe --noproxy "*"` |
 
