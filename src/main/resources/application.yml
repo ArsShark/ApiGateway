@@ -24,6 +24,29 @@ spring:
             connect-timeout: 2000
             response-timeout: 10s
 
+management:
+  # Only the probes of Kubernetes: the health endpoint on the application port, without details.
+  # SecurityConfig opens exactly /actuator/health/liveness and /actuator/health/readiness (GET,
+  # no token); everything else of Actuator is not exposed, and the chain denies it anyway. The
+  # routes of the Gateway never forward /actuator.
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        # Liveness answers "should the container be restarted": only the state of the application.
+        liveness:
+          include: livenessState
+        # Readiness answers "should the Service send requests here". The Gateway has no store, and
+        # the services behind it (and the key set of Authentication Service) are not checked on
+        # purpose: a down service is a 502 of one route, not a reason to take the Gateway out.
+        readiness:
+          include: readinessState
 server:
   port: ${SERVER_PORT:8080}
 

@@ -29,6 +29,8 @@ import reactor.core.publisher.Mono;
  * <p>The rules, from the first that matches:
  *
  * <ol>
+ *   <li>{@code GET /actuator/health/liveness} and {@code GET /actuator/health/readiness}: the
+ *       probes of Kubernetes, no token and no details;
  *   <li>{@link PublicPaths}: log in, refresh and register need no token;
  *   <li>{@code POST /api/auth/validate}: any caller with a role;
  *   <li>{@code /api/users/**} and {@code /api/cards/**}: any caller with a role. Which role may do
@@ -87,6 +89,9 @@ public class SecurityConfig {
                 .jwtDecoder(jwtDecoder)
                 .jwtAuthenticationConverter(jwtConverter)))
         .authorizeExchange(exchanges -> exchanges
+            // Probes of Kubernetes: no token, no details.
+            .pathMatchers(HttpMethod.GET, "/actuator/health/liveness",
+                "/actuator/health/readiness").permitAll()
             .matchers(PublicPaths.MATCHER).permitAll()
             .pathMatchers(HttpMethod.POST, "/api/auth/validate").hasAnyRole("ADMIN", "USER")
             .pathMatchers("/api/users/**", "/api/cards/**").hasAnyRole("ADMIN", "USER")
