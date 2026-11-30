@@ -86,8 +86,11 @@ anything. The chain is stateless and closed by default.
 - In Spring Cloud Gateway 5 the property `spring.cloud.gateway.server.webflux.trusted-proxies` is
   what switches the `X-Forwarded-*` headers on: without it the Gateway sends none and the
   services answer with their internal address (`http://user-service:8082/...`). It is set in
-  `application.yml`, and a test pins it. Behind an Ingress (Kubernetes) the address of the Ingress
-  belongs in this property.
+  `application.yml`, and a test pins it. Behind an Ingress (Kubernetes) nothing changes: the
+  Ingress counts as a client, its `X-Forwarded-*` headers are removed like any other, and the
+  Gateway builds its own from the `Host` header that the Ingress passes on. Trusting the Ingress
+  (its address in this property, and an exception in the removal filter) would be needed only to
+  see that it terminated TLS; the system serves plain HTTP.
 
 ## Registration
 
@@ -167,6 +170,16 @@ API_GATEWAY_IMAGE=api-gateway:dev
 2. Set the CURRENT values of the collection variables `adminLogin`, `adminPassword` and
    `internalKey` (secrets are not stored in the file; never use the initial values).
 3. Run the folders top to bottom in the Collection Runner.
+
+### Against the cluster (Kubernetes)
+
+The same collection runs against the system in minikube, where the Ingress listens on port 80 of
+`localhost` (`minikube tunnel` has to stay open, see the README of the Infrastructure repository).
+Import `postman/ApiGateway_kubernetes_environment.json` and select it as the active environment:
+it only sets `baseUrl` to `http://localhost`, which overrides the variable of the collection. The
+variables `adminLogin`, `adminPassword` and `internalKey` stay the ones of the collection, and they
+are the values of `ADMIN_LOGIN`, `ADMIN_PASSWORD` and `INTERNAL_API_KEY` of the `.env` file that
+`k8s/scripts/New-Secrets.ps1` read.
 
 | Folder | What it proves |
 |---|---|
