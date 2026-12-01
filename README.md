@@ -176,7 +176,9 @@ API_GATEWAY_IMAGE=api-gateway:dev
 The same collection runs against the system in minikube, where the Ingress listens on port 80 of
 `localhost` (`minikube tunnel` has to stay open, see the README of the Infrastructure repository).
 Import `postman/ApiGateway_kubernetes_environment.json` and select it as the active environment:
-it only sets `baseUrl` to `http://localhost`, which overrides the variable of the collection. The
+it only sets `baseUrl` to `http://localhost`, which overrides the variable of the collection (the
+scripts of the collection read it with `pm.variables.get`, which respects the environment; a script that
+reads `pm.collectionVariables` would silently keep using `http://localhost:8080`). The
 variables `adminLogin`, `adminPassword` and `internalKey` stay the ones of the collection, and they
 are the values of `ADMIN_LOGIN`, `ADMIN_PASSWORD` and `INTERNAL_API_KEY` of the `.env` file that
 `k8s/scripts/New-Secrets.ps1` read.
