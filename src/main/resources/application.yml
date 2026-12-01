@@ -50,6 +50,12 @@ management:
           include: readinessState
 server:
   port: ${SERVER_PORT:8080}
+  # The Gateway never applies the Forwarded and X-Forwarded-* headers of a client to its own
+  # request (the host, the port and the protocol): it removes them and writes its own for the
+  # services (ForwardedHeadersRemovalFilter). This must be said explicitly: when Spring Boot detects
+  # Kubernetes it switches the "native" handling of these headers ON by itself, and the server then
+  # takes the host from a forged X-Forwarded-Host before any filter can remove it.
+  forward-headers-strategy: none
 
 app:
   security:
