@@ -91,6 +91,12 @@ anything. The chain is stateless and closed by default.
   Gateway builds its own from the `Host` header that the Ingress passes on. Trusting the Ingress
   (its address in this property, and an exception in the removal filter) would be needed only to
   see that it terminated TLS; the system serves plain HTTP.
+- `server.forward-headers-strategy: none` is set explicitly, and it matters: when Spring Boot
+  detects Kubernetes it switches the native handling of `Forwarded` and `X-Forwarded-*` on by
+  itself, and the server then takes the host of a request from a forged `X-Forwarded-Host` before
+  `ForwardedHeadersRemovalFilter` can remove it (the `Location` of a created resource pointed to
+  `evil.example`). It showed only in the cluster; `ServerSettingsTest` pins the value and request 17
+  of the Postman collection checks the behavior end to end.
 
 ## Registration
 
