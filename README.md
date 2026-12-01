@@ -86,8 +86,17 @@ anything. The chain is stateless and closed by default.
 - In Spring Cloud Gateway 5 the property `spring.cloud.gateway.server.webflux.trusted-proxies` is
   what switches the `X-Forwarded-*` headers on: without it the Gateway sends none and the
   services answer with their internal address (`http://user-service:8082/...`). It is set in
-  `application.yml`, and a test pins it. Behind an Ingress (Kubernetes) the address of the Ingress
-  belongs in this property.
+  `application.yml`, and a test pins it. Behind an Ingress (Kubernetes) nothing changes: the
+  Ingress counts as a client, its `X-Forwarded-*` headers are removed like any other, and the
+  Gateway builds its own from the `Host` header that the Ingress passes on. Trusting the Ingress
+  (its address in this property, and an exception in the removal filter) would be needed only to
+  see that it terminated TLS; the system serves plain HTTP.
+- `server.forward-headers-strategy: none` is set explicitly, and it matters: when Spring Boot
+  detects Kubernetes it switches the native handling of `Forwarded` and `X-Forwarded-*` on by
+  itself, and the server then takes the host of a request from a forged `X-Forwarded-Host` before
+  `ForwardedHeadersRemovalFilter` can remove it (the `Location` of a created resource pointed to
+  `evil.example`). It showed only in the cluster; `ServerSettingsTest` pins the value and request 17
+  of the Postman collection checks the behavior end to end.
 
 ## Registration
 
@@ -97,6 +106,26 @@ the account with the email of the profile as the login, and deletes the profile 
 account cannot be saved. The body, the answers (201, 400, 409, 502, 504) and the known limits are
 described in the README of the Authentication Service. The path is public: the `Authorization`
 header is not looked at, so a stale token cannot break a registration.
+
+## Health probes
+
+The Gateway exposes the two probes of Kubernetes (Spring Boot Actuator) on the application
+port 8080. They need no token, because the kubelet has none, and they answer only
+`{"status":"UP"}` or a failure, never details.
+
+| Path | 200 when | A failure means | Used for |
+|------|----------|-----------------|----------|
+| `GET /actuator/health/liveness` | the application itself is not broken | restart the container | `livenessProbe`, `startupProbe` |
+| `GET /actuator/health/readiness` | the application accepts traffic | send no requests here | `readinessProbe` |
+
+- **The Gateway has no store, so both probes are the state of the application only.** The
+  services behind it and the key set of the Authentication Service are not checked on purpose:
+  a service that is down is a 502 of its routes, not a reason to take the Gateway out of the
+  Service, which would make every route fail, including the ones that work.
+- Only these two paths are open (`GET` only). Every other path of Actuator, `/actuator/health`
+  included, is not exposed and is denied by the security chain like any unknown path. No route
+  forwards `/actuator`, and in Kubernetes the Ingress sends only `/api` to the Gateway, so the
+  probes are not reachable from outside the cluster.
 
 ## Run locally
 
@@ -147,6 +176,18 @@ API_GATEWAY_IMAGE=api-gateway:dev
 2. Set the CURRENT values of the collection variables `adminLogin`, `adminPassword` and
    `internalKey` (secrets are not stored in the file; never use the initial values).
 3. Run the folders top to bottom in the Collection Runner.
+
+### Against the cluster (Kubernetes)
+
+The same collection runs against the system in minikube, where the Ingress listens on port 80 of
+`localhost` (`minikube tunnel` has to stay open, see the README of the Infrastructure repository).
+Import `postman/ApiGateway_kubernetes_environment.json` and select it as the active environment:
+it only sets `baseUrl` to `http://localhost`, which overrides the variable of the collection (the
+scripts of the collection read it with `pm.variables.get`, which respects the environment; a script that
+reads `pm.collectionVariables` would silently keep using `http://localhost:8080`). The
+variables `adminLogin`, `adminPassword` and `internalKey` stay the ones of the collection, and they
+are the values of `ADMIN_LOGIN`, `ADMIN_PASSWORD` and `INTERNAL_API_KEY` of the `.env` file that
+`k8s/scripts/New-Secrets.ps1` read.
 
 | Folder | What it proves |
 |---|---|
@@ -220,6 +261,7 @@ the tests. The JaCoCo report is written to `target/site/jacoco/`.
 | every token is 401 and the log of the Gateway or the User Service has `A token could not be verified` | the key set of the Authentication Service cannot be read: the address `AUTH_JWKS_URI` is wrong, the Authentication Service is not running, or (outside Compose) the Windows firewall blocks Java |
 | `/api/orders/...` or `/api/items/...` gives 502 `Bad Gateway` | the Order Service is not running, or `ORDER_SERVICE_URI` points to a wrong address |
 | `/api/payments/...` gives 502 `Bad Gateway` | the Payment Service is not running, or `PAYMENT_SERVICE_URI` points to a wrong address |
+| `/actuator/health/readiness` answers 503 | the application refuses traffic: it is still starting or shutting down (check the log) |
 | the whole system does not start (`.env`, images, keys, passwords of the databases) | see the README of the Infrastructure repository |
 | `curl` cannot connect to `127.0.0.1` on a proxy port | an `http_proxy` variable is set: use `curl.exe --noproxy "*"` |
 

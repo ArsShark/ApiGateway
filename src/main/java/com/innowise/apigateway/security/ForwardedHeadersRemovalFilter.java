@@ -19,8 +19,10 @@ import reactor.core.publisher.Mono;
  * sends {@code X-Forwarded-Host: evil.example} would get links to its own host in the answers. The
  * Gateway is the one that knows the real host, so it starts from empty headers.
  *
- * <p>When the system runs behind an Ingress (Kubernetes), the Ingress is the one that must be
- * trusted instead; that is decided in the Kubernetes task.
+ * <p>Behind an Ingress (Kubernetes) the headers of the Ingress are removed as well: the Gateway
+ * writes its own from the {@code Host} header that the Ingress passes on unchanged, so the links
+ * point to the host that the client used. Trusting the Ingress would be needed only to learn
+ * that it terminated TLS (the protocol would be {@code https}); this project serves plain HTTP.
  */
 @Component
 public class ForwardedHeadersRemovalFilter implements WebFilter, Ordered {

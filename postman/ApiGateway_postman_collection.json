@@ -106,7 +106,7 @@
                   "pm.collectionVariables.set(\"newEmailTyped\", `Gw.${runId}@Example.com`);",
                   "pm.collectionVariables.set(\"newEmailUpper\", `GW.${runId}@EXAMPLE.COM`);",
                   "pm.collectionVariables.set(\"newPassword\", `Pw-${runId}-aB`);",
-                  "pm.collectionVariables.set(\"baseHost\", pm.collectionVariables.get(\"baseUrl\").replace(/^https?:\\/\\//, \"\"));"
+                  "pm.collectionVariables.set(\"baseHost\", pm.variables.get(\"baseUrl\").replace(/^https?:\\/\\//, \"\"));"
                 ]
               }
             },
@@ -3883,7 +3883,7 @@
                   "    return;",
                   "  }",
                   "  pm.sendRequest({",
-                  "    url: `${pm.collectionVariables.get(\"baseUrl\")}/api/payments`,",
+                  "    url: `${pm.variables.get(\"baseUrl\")}/api/payments`,",
                   "    method: \"POST\",",
                   "    header: {",
                   "      \"Content-Type\": \"application/json\",",
@@ -4017,7 +4017,7 @@
                 "exec": [
                   "const MAX_POLLS = 20;",
                   "const PAUSE_MS = 500;",
-                  "const url = `${pm.collectionVariables.get(\"baseUrl\")}/api/orders/${pm.collectionVariables.get(\"orderCId\")}`;",
+                  "const url = `${pm.variables.get(\"baseUrl\")}/api/orders/${pm.collectionVariables.get(\"orderCId\")}`;",
                   "let polls = 1;",
                   "",
                   "pm.test(\"Status is 200\", function () {",

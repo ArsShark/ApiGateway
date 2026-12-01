@@ -1,0 +1,13 @@
+{
+  "id": "5d3c8a1e-7a63-4a52-9a43-0c0e5d1f6a11",
+  "name": "ApiGateway - Kubernetes (Ingress on localhost)",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

@@ -13,7 +13,8 @@ spring:
           # Gateway. The value is a regular expression for the addresses of proxies whose own
           # X-Forwarded-* headers are trusted. No client is trusted here (only the loopback address):
           # the Gateway is the first proxy, and ForwardedHeadersRemovalFilter drops what a client
-          # sends anyway. Behind an Ingress (Kubernetes) the address of the Ingress belongs here.
+          # sends anyway. Behind an Ingress (Kubernetes) nothing changes: the Ingress counts as a
+          # client, its headers are dropped too and the Gateway builds its own from the Host header.
           trusted-proxies: '127\.0\.0\.1'
           forwarded:
             # Only the X-Forwarded-* headers are sent, not the standard Forwarded header as well:
@@ -24,8 +25,37 @@ spring:
             connect-timeout: 2000
             response-timeout: 10s
 
+management:
+  # Only the probes of Kubernetes: the health endpoint on the application port, without details.
+  # SecurityConfig opens exactly /actuator/health/liveness and /actuator/health/readiness (GET,
+  # no token); everything else of Actuator is not exposed, and the chain denies it anyway. The
+  # routes of the Gateway never forward /actuator.
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        # Liveness answers "should the container be restarted": only the state of the application.
+        liveness:
+          include: livenessState
+        # Readiness answers "should the Service send requests here". The Gateway has no store, and
+        # the services behind it (and the key set of Authentication Service) are not checked on
+        # purpose: a down service is a 502 of one route, not a reason to take the Gateway out.
+        readiness:
+          include: readinessState
 server:
   port: ${SERVER_PORT:8080}
+  # The Gateway never applies the Forwarded and X-Forwarded-* headers of a client to its own
+  # request (the host, the port and the protocol): it removes them and writes its own for the
+  # services (ForwardedHeadersRemovalFilter). This must be said explicitly: when Spring Boot detects
+  # Kubernetes it switches the "native" handling of these headers ON by itself, and the server then
+  # takes the host from a forged X-Forwarded-Host before any filter can remove it.
+  forward-headers-strategy: none
 
 app:
   security:
